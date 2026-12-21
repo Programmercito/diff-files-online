@@ -154,6 +154,28 @@
       </div>
     </div>
 
+    <!-- Display and export tools -->
+    <div class="diff-display-tools mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-[#30363d] bg-[#161b22] px-3 py-2.5">
+      <label class="diff-tool-label" for="font-size-select">Text size</label>
+      <select id="font-size-select" class="diff-tool-select" aria-label="Comparison text size">
+        <option value="12px">Small</option>
+        <option value="13px" selected>Medium</option>
+        <option value="15px">Large</option>
+      </select>
+      <label class="diff-tool-label" for="language-select">Highlight</label>
+      <select id="language-select" class="diff-tool-select" aria-label="Syntax highlighting language">
+        <option value="auto" selected>Auto</option>
+        <option value="plain">Plain text</option>
+        <option value="javascript">JavaScript</option>
+        <option value="json">JSON</option>
+        <option value="css">CSS</option>
+        <option value="html">HTML</option>
+      </select>
+      <span class="diff-tool-spacer"></span>
+      <button id="btn-copy-changes" class="diff-tool-button" type="button">Copy changes</button>
+      <button id="btn-download-diff" class="diff-tool-button diff-tool-button-accent" type="button">Download diff</button>
+    </div>
+
     <!-- Output Stats Bar -->
     <div id="stats-panel" class="flex flex-wrap items-center justify-between gap-4 bg-[#161b22] border border-[#30363d] rounded-xl px-4 py-3 mb-4">
       <div class="flex items-center gap-4 text-xs">
@@ -197,12 +219,12 @@
       <!-- Target Scrollable Container -->
       <div id="diff-render-container" class="overflow-auto w-full max-h-[560px]">
         <!-- File Headers inside output (visible in side-by-side mode) -->
-        <div id="diff-output-headers" class="grid grid-cols-2 divide-x divide-[#30363d] border-b border-[#30363d] bg-[#161b22] px-4 py-2.5 font-mono text-2xs text-[#8b949e] select-none min-w-[768px]">
-          <div>ORIGINAL FILE</div>
-          <div class="pl-4">MODIFIED FILE</div>
+        <div id="diff-output-headers" class="diff-output-headers grid grid-cols-2 divide-x divide-[#30363d] border-b border-[#30363d] bg-[#161b22] px-4 py-2.5 font-mono text-2xs text-[#8b949e] select-none">
+          <div class="flex items-center gap-2"><span class="diff-header-dot diff-header-dot-original"></span>ORIGINAL FILE</div>
+          <div class="flex items-center gap-2 pl-4"><span class="diff-header-dot diff-header-dot-modified"></span>MODIFIED FILE</div>
         </div>
         <!-- Rendered lines go here -->
-        <div id="diff-output-pane" class="min-w-[768px] text-xs font-mono divide-y divide-[#30363d]/30">
+        <div id="diff-output-pane" class="text-xs font-mono divide-y divide-[#30363d]/30">
           <div class="p-8 text-center text-[#8b949e] italic">
             Enter text in the editors above to see the differences.
           </div>
@@ -285,6 +307,12 @@ console.log(\`Server for \${serverConfig.environment} running on port \${serverC
   const btnLoadExample = document.getElementById('btn-load-example') as HTMLButtonElement;
   const btnClear = document.getElementById('btn-clear') as HTMLButtonElement;
   const btnSwap = document.getElementById('btn-swap') as HTMLButtonElement;
+  const btnTheme = document.getElementById('btn-theme') as HTMLButtonElement;
+  const btnCopyChanges = document.getElementById('btn-copy-changes') as HTMLButtonElement;
+  const btnDownloadDiff = document.getElementById('btn-download-diff') as HTMLButtonElement;
+  const fontSizeSelect = document.getElementById('font-size-select') as HTMLSelectElement;
+  const languageSelect = document.getElementById('language-select') as HTMLSelectElement;
+  const diffTool = document.getElementById('diff-tool') as HTMLElement;
 
   const textInputLeft = document.getElementById('text-input-left') as HTMLTextAreaElement;
   const textInputRight = document.getElementById('text-input-right') as HTMLTextAreaElement;
@@ -352,6 +380,8 @@ console.log(\`Server for \${serverConfig.environment} running on port \${serverC
   let currentViewMode: 'side' | 'unified' = 'side';
   let areInputsCollapsed = false;
   let searchTerm = '';
+  let languageMode = 'auto';
+  let latestDiffs: Diff.Change[] = [];
 
   // Helpers
   function escapeHTML(str: string): string {
@@ -361,6 +391,33 @@ console.log(\`Server for \${serverConfig.environment} running on port \${serverC
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#039;');
+  }
+
+  function highlightCode(str: string): string {
+    const escaped = escapeHTML(str);
+    if (languageMode === 'plain') return escaped;
+    const language = languageMode === 'auto' ? detectLanguage() : languageMode;
+    if (language === 'plain') return escaped;
+
+    return escaped
+      .replace(/(\/\/.*|#.*|&lt;!--.*?--&gt;)/g, '<span class="syntax-comment">$1</span>')
+      .replace(/(&quot;.*?&quot;|&#039;.*?&#039;|`.*?`)/g, '<span class="syntax-string">$1</span>')
+      .replace(/\b(\d+(?:\.\d+)?)\b/g, '<span class="syntax-number">$1</span>')
+      .replace(/\b(const|let|var|function|return|if|else|for|while|new|class|import|from|export|true|false|null|undefined)\b/g, '<span class="syntax-keyword">$1</span>');
+  }
+
+  function detectLanguage(): string {
+    const names = `${fileNameLeft.innerText} ${fileNameRight.innerText}`.toLowerCase();
+    if (names.includes('.json')) return 'json';
+    if (names.includes('.css')) return 'css';
+    if (names.includes('.html') || names.includes('.htm')) return 'html';
+    if (names.includes('.js') || names.includes('.ts') || names.includes('.jsx') || names.includes('.tsx')) return 'javascript';
+    return 'plain';
+  }
+
+  function setTemporaryButtonLabel(button: HTMLButtonElement, label: string, original: string) {
+    button.textContent = label;
+    window.setTimeout(() => { button.textContent = original; }, 1800);
   }
 
   function getWordDiffHTML(leftLine: string, rightLine: string): { leftHTML: string; rightHTML: string } {
@@ -470,6 +527,7 @@ console.log(\`Server for \${serverConfig.environment} running on port \${serverC
     const rightText = textInputRight.value;
 
     if (!leftText && !rightText) {
+      latestDiffs = [];
       diffOutputPane.innerHTML = `
         <div class="p-8 text-center text-[#8b949e] italic">
           Introduce textos en los editores de arriba para ver las diferencias.
@@ -484,6 +542,7 @@ console.log(\`Server for \${serverConfig.environment} running on port \${serverC
 
     // Call JS-Diff
     const diffParts = Diff.diffLines(leftText, rightText);
+    latestDiffs = diffParts;
 
     // Compute stats
     let totalRemoved = 0;
@@ -508,12 +567,10 @@ console.log(\`Server for \${serverConfig.environment} running on port \${serverC
     // Render based on mode
     if (currentViewMode === 'side') {
       diffOutputHeaders.classList.remove('hidden');
-      diffOutputPane.classList.add('min-w-[768px]');
       diffOutputPane.classList.remove('w-full');
       renderSideBySide(diffParts);
     } else {
       diffOutputHeaders.classList.add('hidden');
-      diffOutputPane.classList.remove('min-w-[768px]');
       diffOutputPane.classList.add('w-full');
       renderUnified(diffParts);
     }
@@ -546,8 +603,8 @@ console.log(\`Server for \${serverConfig.environment} running on port \${serverC
           const lVal = hasLeft ? currentLines[k] : '';
           const rVal = hasRight ? nextLines[k] : '';
 
-          let leftHTML = escapeHTML(lVal);
-          let rightHTML = escapeHTML(rVal);
+          let leftHTML = highlightCode(lVal);
+          let rightHTML = highlightCode(rVal);
 
           if (hasLeft && hasRight) {
             const innerDiff = getWordDiffHTML(lVal, rVal);
@@ -576,7 +633,7 @@ console.log(\`Server for \${serverConfig.environment} running on port \${serverC
           const rightSignColor = hasRight ? 'text-[#7ee787] font-semibold' : 'text-[#8b949e]/10';
 
           html += `
-            <div class="flex w-full divide-x divide-[#30363d] hover:bg-[#161b22]/10">
+            <div class="diff-side-row flex w-full divide-x divide-[#30363d] hover:bg-[#161b22]/10">
               <!-- Left Cell -->
               <div class="flex-1 flex min-w-0 py-0.5 pr-2 ${leftBg}">
                 <span class="w-10 select-none text-right pr-3 text-[#8b949e] font-mono flex-shrink-0 ${leftGutterBg}">${hasLeft ? leftLineNum++ : ''}</span>
@@ -600,11 +657,11 @@ console.log(\`Server for \${serverConfig.environment} running on port \${serverC
           if (searchTerm && !line.toLowerCase().includes(searchTerm)) { leftLineNum++; continue; }
 
           html += `
-            <div class="flex w-full divide-x divide-[#30363d] hover:bg-[#161b22]/10">
+            <div class="diff-side-row flex w-full divide-x divide-[#30363d] hover:bg-[#161b22]/10">
               <div class="flex-1 flex min-w-0 py-0.5 pr-2 bg-[#ffebe9]/10 text-[#ff7b72]">
                 <span class="w-10 select-none text-right pr-3 text-[#ff7b72] bg-[#ffebe9]/15 font-mono flex-shrink-0">${leftLineNum++}</span>
                 <span class="w-4 select-none text-center text-[#ff7b72] font-semibold font-mono flex-shrink-0">-</span>
-                <pre class="flex-1 overflow-x-auto whitespace-pre font-mono scrollbar-none text-[#c9d1d9]">${escapeHTML(line)}</pre>
+                <pre class="flex-1 overflow-x-auto whitespace-pre font-mono scrollbar-none text-[#c9d1d9]">${highlightCode(line)}</pre>
               </div>
               <div class="flex-1 flex min-w-0 py-0.5 pr-2 bg-[#161b22]/20 opacity-30">
                 <span class="w-10 select-none text-right pr-3 pl-4 text-[#8b949e] font-mono flex-shrink-0"></span>
@@ -621,7 +678,7 @@ console.log(\`Server for \${serverConfig.environment} running on port \${serverC
           if (searchTerm && !line.toLowerCase().includes(searchTerm)) { rightLineNum++; continue; }
 
           html += `
-            <div class="flex w-full divide-x divide-[#30363d] hover:bg-[#161b22]/10">
+            <div class="diff-side-row flex w-full divide-x divide-[#30363d] hover:bg-[#161b22]/10">
               <div class="flex-1 flex min-w-0 py-0.5 pr-2 bg-[#161b22]/20 opacity-30">
                 <span class="w-10 select-none text-right pr-3 text-[#8b949e] font-mono flex-shrink-0"></span>
                 <span class="w-4 select-none text-center text-[#8b949e]/10 font-mono flex-shrink-0"></span>
@@ -630,7 +687,7 @@ console.log(\`Server for \${serverConfig.environment} running on port \${serverC
               <div class="flex-1 flex min-w-0 py-0.5 pr-2 bg-[#e6ffec]/10 text-[#7ee787]">
                 <span class="w-10 select-none text-right pr-3 pl-4 text-[#7ee787] bg-[#e6ffec]/15 font-mono flex-shrink-0">${rightLineNum++}</span>
                 <span class="w-4 select-none text-center text-[#7ee787] font-semibold font-mono flex-shrink-0">+</span>
-                <pre class="flex-1 overflow-x-auto whitespace-pre font-mono scrollbar-none text-[#c9d1d9]">${escapeHTML(line)}</pre>
+                <pre class="flex-1 overflow-x-auto whitespace-pre font-mono scrollbar-none text-[#c9d1d9]">${highlightCode(line)}</pre>
               </div>
             </div>
           `;
@@ -642,16 +699,16 @@ console.log(\`Server for \${serverConfig.environment} running on port \${serverC
           if (searchTerm && !line.toLowerCase().includes(searchTerm)) { leftLineNum++; rightLineNum++; continue; }
 
           html += `
-            <div class="flex w-full divide-x divide-[#30363d] hover:bg-[#161b22]/10">
+            <div class="diff-side-row flex w-full divide-x divide-[#30363d] hover:bg-[#161b22]/10">
               <div class="flex-1 flex min-w-0 py-0.5 pr-2 text-[#8b949e]">
                 <span class="w-10 select-none text-right pr-3 text-[#8b949e] font-mono flex-shrink-0">${leftLineNum++}</span>
                 <span class="w-4 select-none text-center text-[#8b949e]/20 font-mono flex-shrink-0"></span>
-                <pre class="flex-1 overflow-x-auto whitespace-pre font-mono scrollbar-none text-[#c9d1d9]">${escapeHTML(line)}</pre>
+                <pre class="flex-1 overflow-x-auto whitespace-pre font-mono scrollbar-none text-[#c9d1d9]">${highlightCode(line)}</pre>
               </div>
               <div class="flex-1 flex min-w-0 py-0.5 pr-2 text-[#8b949e]">
                 <span class="w-10 select-none text-right pr-3 pl-4 text-[#8b949e] font-mono flex-shrink-0">${rightLineNum++}</span>
                 <span class="w-4 select-none text-center text-[#8b949e]/20 font-mono flex-shrink-0"></span>
-                <pre class="flex-1 overflow-x-auto whitespace-pre font-mono scrollbar-none text-[#c9d1d9]">${escapeHTML(line)}</pre>
+                <pre class="flex-1 overflow-x-auto whitespace-pre font-mono scrollbar-none text-[#c9d1d9]">${highlightCode(line)}</pre>
               </div>
             </div>
           `;
@@ -688,7 +745,7 @@ console.log(\`Server for \${serverConfig.environment} running on port \${serverC
           const line = currentLines[k];
           if (searchTerm && !line.toLowerCase().includes(searchTerm)) { leftLineNum++; continue; }
 
-          let lineHTML = escapeHTML(line);
+          let lineHTML = highlightCode(line);
           if (k < nextLines.length) {
             const innerDiff = getWordDiffHTML(line, nextLines[k]);
             lineHTML = innerDiff.leftHTML;
@@ -709,7 +766,7 @@ console.log(\`Server for \${serverConfig.environment} running on port \${serverC
           const line = nextLines[k];
           if (searchTerm && !line.toLowerCase().includes(searchTerm)) { rightLineNum++; continue; }
 
-          let lineHTML = escapeHTML(line);
+          let lineHTML = highlightCode(line);
           if (k < currentLines.length) {
             const innerDiff = getWordDiffHTML(currentLines[k], line);
             lineHTML = innerDiff.rightHTML;
@@ -736,7 +793,7 @@ console.log(\`Server for \${serverConfig.environment} running on port \${serverC
               <span class="w-10 select-none text-right pr-3 text-[#ff7b72] bg-[#ffebe9]/15 font-mono flex-shrink-0">${leftLineNum++}</span>
               <span class="w-10 select-none text-right pr-3 text-[#8b949e]/10 font-mono flex-shrink-0"></span>
               <span class="w-4 select-none text-center text-[#ff7b72] font-semibold font-mono flex-shrink-0">-</span>
-              <pre class="flex-1 overflow-x-auto whitespace-pre font-mono scrollbar-none text-[#c9d1d9]">${escapeHTML(line)}</pre>
+              <pre class="flex-1 overflow-x-auto whitespace-pre font-mono scrollbar-none text-[#c9d1d9]">${highlightCode(line)}</pre>
             </div>
           `;
         }
@@ -751,7 +808,7 @@ console.log(\`Server for \${serverConfig.environment} running on port \${serverC
               <span class="w-10 select-none text-right pr-3 text-[#8b949e]/10 font-mono flex-shrink-0"></span>
               <span class="w-10 select-none text-right pr-3 text-[#7ee787] bg-[#e6ffec]/15 font-mono flex-shrink-0">${rightLineNum++}</span>
               <span class="w-4 select-none text-center text-[#7ee787] font-semibold font-mono flex-shrink-0">+</span>
-              <pre class="flex-1 overflow-x-auto whitespace-pre font-mono scrollbar-none text-[#c9d1d9]">${escapeHTML(line)}</pre>
+              <pre class="flex-1 overflow-x-auto whitespace-pre font-mono scrollbar-none text-[#c9d1d9]">${highlightCode(line)}</pre>
             </div>
           `;
         }
@@ -766,7 +823,7 @@ console.log(\`Server for \${serverConfig.environment} running on port \${serverC
               <span class="w-10 select-none text-right pr-3 text-[#8b949e] font-mono flex-shrink-0">${leftLineNum++}</span>
               <span class="w-10 select-none text-right pr-3 text-[#8b949e] font-mono flex-shrink-0">${rightLineNum++}</span>
               <span class="w-4 select-none text-center text-[#8b949e]/20 font-mono flex-shrink-0"></span>
-              <pre class="flex-1 overflow-x-auto whitespace-pre font-mono scrollbar-none text-[#c9d1d9]">${escapeHTML(line)}</pre>
+              <pre class="flex-1 overflow-x-auto whitespace-pre font-mono scrollbar-none text-[#c9d1d9]">${highlightCode(line)}</pre>
             </div>
           `;
         }
@@ -868,6 +925,76 @@ console.log(\`Server for \${serverConfig.environment} running on port \${serverC
 
     runDiff();
     textInputLeft.focus();
+  });
+
+  fontSizeSelect.addEventListener('change', () => {
+    diffTool.style.setProperty('--diff-font-size', fontSizeSelect.value);
+  });
+
+  languageSelect.addEventListener('change', () => {
+    languageMode = languageSelect.value;
+    runDiff();
+  });
+
+  btnTheme.addEventListener('click', () => {
+    const isLight = document.body.classList.toggle('light-theme');
+    btnTheme.textContent = isLight ? '☾' : '☼';
+    btnTheme.title = isLight ? 'Switch to dark theme' : 'Switch to light theme';
+    localStorage.setItem('diff-theme', isLight ? 'light' : 'dark');
+  });
+
+  function getChangedText(): string {
+    return latestDiffs
+      .filter(part => part.added || part.removed)
+      .map(part => part.value.split('\n')
+        .filter((line, index, lines) => !(index === lines.length - 1 && line === ''))
+        .map(line => `${part.removed ? '-' : '+'} ${line}`)
+        .join('\n'))
+      .join('\n');
+  }
+
+  btnCopyChanges.addEventListener('click', async () => {
+    const changes = getChangedText();
+    if (!changes) return;
+    await navigator.clipboard.writeText(changes);
+    setTemporaryButtonLabel(btnCopyChanges, 'Copied!', 'Copy changes');
+  });
+
+  btnDownloadDiff.addEventListener('click', () => {
+    const changes = getChangedText() || 'No changes found.';
+    const blob = new Blob([changes], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'comparison.diff';
+    link.click();
+    URL.revokeObjectURL(url);
+    setTemporaryButtonLabel(btnDownloadDiff, 'Downloaded!', 'Download diff');
+  });
+
+  if (localStorage.getItem('diff-theme') === 'light') {
+    document.body.classList.add('light-theme');
+    btnTheme.textContent = '☾';
+  }
+
+  // Allow dropping one or two files on the whole comparison workspace.
+  ['dragenter', 'dragover'].forEach(eventName => {
+    diffTool.addEventListener(eventName, (event) => {
+      event.preventDefault();
+      diffTool.classList.add('drag-active');
+    });
+  });
+  ['dragleave', 'drop'].forEach(eventName => {
+    diffTool.addEventListener(eventName, (event) => {
+      event.preventDefault();
+      diffTool.classList.remove('drag-active');
+    });
+  });
+  diffTool.addEventListener('drop', (event) => {
+    if ((event.target as HTMLElement).closest('.drag-zone')) return;
+    const files = Array.from((event as DragEvent).dataTransfer?.files ?? []).slice(0, 2);
+    if (files[0]) handleFileUpload(files[0], 'left');
+    if (files[1]) handleFileUpload(files[1], 'right');
   });
 
   // Load Example
