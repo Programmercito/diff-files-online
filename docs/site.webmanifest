@@ -1,12 +1,23 @@
 {
-  "name": "Diff Files Online - Compare Code and Text Locally",
+  "name": "Diff Files Online - Free Diff Tool",
   "short_name": "DiffFiles",
-  "description": "Compare two files or texts side-by-side locally, quickly and 100% privately.",
+  "description": "Compare files, text, code, and JSON privately in your browser.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#0d1117",
   "theme_color": "#0d1117",
   "orientation": "any",
+  "categories": ["developer", "utilities"],
+  "lang": "en",
+  "dir": "ltr",
+  "shortcuts": [
+    {
+      "name": "Compare files",
+      "short_name": "Compare",
+      "url": "/#diff-tool",
+      "icons": [{ "src": "/android-chrome-192x192.png", "sizes": "192x192" }]
+    }
+  ],
   "icons": [
     {
       "src": "/android-chrome-192x192.png",

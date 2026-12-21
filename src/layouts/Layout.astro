@@ -7,11 +7,61 @@ interface Props {
 }
 
 const { 
-	title = "Diff Files Online - Compare Code and Text Locally", 
-	description = "Compare two files or texts side-by-side locally, quickly, and 100% privately. Find differences in code, JSON, or text without uploading data to any server."
+	title = "Free Online Diff Tool – Compare Files, Text & Code",
+	description = "Compare files, text, code, and JSON online for free. See differences side by side, privately in your browser, without uploading your data."
 } = Astro.props;
-const canonicalUrl = new URL(Astro.url.pathname, Astro.site ?? Astro.url.origin).href;
+const canonicalUrl = new URL(Astro.url.pathname, Astro.site ?? Astro.url.origin).href.replace(/\/?$/, '/');
 const socialImage = new URL('/android-chrome-512x512.png', Astro.site ?? Astro.url.origin).href;
+const siteName = 'Diff Files Online';
+const keywords = 'online diff tool, compare files online, compare text, compare code, compare JSON, file difference checker, diff viewer, side by side diff, free developer tools, private diff tool';
+const structuredData = {
+	'@context': 'https://schema.org',
+	'@graph': [
+		{
+			'@type': 'WebSite',
+			'@id': `${canonicalUrl}#website`,
+			url: canonicalUrl,
+			name: siteName,
+			description,
+			inLanguage: 'en',
+			publisher: { '@id': `${canonicalUrl}#organization` }
+		},
+		{
+			'@type': 'Organization',
+			'@id': `${canonicalUrl}#organization`,
+			name: 'devcito',
+			url: 'https://devcito.org',
+			logo: socialImage
+		},
+		{
+			'@type': 'WebApplication',
+			'@id': `${canonicalUrl}#application`,
+			name: siteName,
+			url: canonicalUrl,
+			description,
+			image: socialImage,
+			applicationCategory: 'DeveloperApplication',
+			applicationSubCategory: 'Diff tool',
+			operatingSystem: 'Any',
+			browserRequirements: 'Requires JavaScript and HTML5',
+			inLanguage: 'en',
+			isAccessibleForFree: true,
+			featureList: [
+				'Compare files, text, source code, and JSON',
+				'Side-by-side and unified diff views',
+				'Private browser-based processing',
+				'Word-level difference highlighting',
+				'Drag and drop file comparison'
+			],
+			creator: { '@id': `${canonicalUrl}#organization` },
+			offers: {
+				'@type': 'Offer',
+				price: '0',
+				priceCurrency: 'USD'
+			}
+		}
+	]
+};
 ---
 
 <!doctype html>
@@ -25,59 +75,53 @@ const socialImage = new URL('/android-chrome-512x512.png', Astro.site ?? Astro.u
 		<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
 		<link rel="manifest" href="/site.webmanifest" />
 		<meta name="generator" content={Astro.generator} />
+		<meta name="application-name" content={siteName} />
+		<meta name="referrer" content="strict-origin-when-cross-origin" />
+		<meta name="color-scheme" content="dark light" />
+		<link rel="author" href="https://devcito.org" />
+		<link rel="alternate" hreflang="en" href={canonicalUrl} />
+		<link rel="alternate" hreflang="x-default" href={canonicalUrl} />
 		
 		<!-- Primary SEO Meta Tags -->
 		<title>{title}</title>
 		<meta name="title" content={title} />
 		<meta name="description" content={description} />
-		<meta name="keywords" content="compare files, diff files, compare text, online diff, diff tool, split diff, compare code free, local diff, myers diff, devcito, developer tools" />
+		<meta name="keywords" content={keywords} />
 		<meta name="author" content="devcito" />
 		<meta name="robots" content="index, follow" />
+		<meta name="googlebot" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
 		<link rel="canonical" href={canonicalUrl} />
 
 		<!-- Open Graph / Facebook -->
 		<meta property="og:type" content="website" />
 		<meta property="og:url" content={canonicalUrl} />
-		<meta property="og:site_name" content="Diff Files Online" />
+		<meta property="og:site_name" content={siteName} />
+		<meta property="og:locale" content="en_US" />
 		<meta property="og:title" content={title} />
 		<meta property="og:description" content={description} />
 		<meta property="og:image" content={socialImage} />
+		<meta property="og:image:secure_url" content={socialImage} />
+		<meta property="og:image:type" content="image/png" />
+		<meta property="og:image:width" content="512" />
+		<meta property="og:image:height" content="512" />
 		<meta property="og:image:alt" content="Diff Files Online logo" />
 
 		<!-- Twitter -->
-		<meta name="twitter:card" content="summary" />
+		<meta name="twitter:card" content="summary_large_image" />
 		<meta name="twitter:url" content={canonicalUrl} />
 		<meta name="twitter:title" content={title} />
 		<meta name="twitter:description" content={description} />
 		<meta name="twitter:image" content={socialImage} />
 		<meta name="twitter:image:alt" content="Diff Files Online logo" />
+		<meta name="twitter:creator" content="@devcito" />
 
 		<!-- JSON-LD Structured Data Schema -->
-		<script type="application/ld+json">
-			{
-				"@context": "https://schema.org",
-				"@type": "WebApplication",
-				"name": "Diff Files Online - devcito",
-				"url": "https://diff.devcito.org/",
-				"description": "Compare two files or texts side-by-side locally, quickly and 100% privately. Find differences in code, JSON, or text without uploading data.",
-				"applicationCategory": "DeveloperApplication",
-				"operatingSystem": "All",
-				"browserRequirements": "Requires JavaScript. Requires HTML5.",
-				"creator": {
-					"@type": "Organization",
-					"name": "devcito",
-					"url": "https://devcito.org"
-				},
-				"offers": {
-					"@type": "Offer",
-					"price": "0",
-					"priceCurrency": "USD"
-				}
-			}
-		</script>
+		<script type="application/ld+json" set:html={JSON.stringify(structuredData)}></script>
 
 		<!-- Theme Color -->
 		<meta name="theme-color" content="#0d1117" />
+		<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f5f7fb" />
+		<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0d1117" />
 
 		<!-- Fonts Connect & Loading -->
 		<link rel="preconnect" href="https://fonts.googleapis.com" />
